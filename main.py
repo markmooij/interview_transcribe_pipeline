@@ -30,6 +30,9 @@ COMPUTE_TYPE = "float16"  # Change to "int8" if getting OOM errors
 MODEL_DIR = "path/"
 INITIAL_BATCH_SIZE = 16
 
+# Transcription Language
+LANGUAGE = "nl"  # Language code (e.g., "en", "nl", "de", "fr")
+
 # Export Method Selection
 # Options: "robust" (recommended), "sentence", "segment", "word"
 EXPORT_METHOD = "robust"
@@ -41,11 +44,19 @@ QUALITY_MODE = "balanced"
 # VAD Configuration
 USE_SILERO_VAD = True  # Set to False to use pyannote VAD instead
 
+# Pyannote VAD Parameters (only used when USE_SILERO_VAD = False)
+PYANNOTE_VAD_ONSET = 0.5  # Speech detection threshold (0.0-1.0)
+PYANNOTE_VAD_OFFSET = 0.25  # End of speech threshold (0.0-1.0)
+
 # Diarization Configuration
-NUM_SPEAKERS = 2  # Set exact count if known (prevents false detections)
-# Alternatively, use min/max range if speaker count varies:
-# MIN_SPEAKERS = 2
-# MAX_SPEAKERS = 3
+# Option 1: Set exact speaker count (recommended if known)
+NUM_SPEAKERS = None  # Set to exact number (e.g., 2) or None to use min/max
+# Option 2: Use min/max range (if speaker count varies or unknown)
+MIN_SPEAKERS = 2  # Minimum number of speakers
+MAX_SPEAKERS = 3  # Maximum number of speakers
+
+# Segment Filtering
+MIN_SEGMENT_DURATION = 0.3  # Minimum diarization segment duration (seconds)
 
 # Speaker Assignment Strategy
 USE_CONSERVATIVE_ASSIGNMENT = True  # Set to True for interviews/rapid exchanges
@@ -56,10 +67,10 @@ HF_TOKEN = os.getenv("HF_TOKEN")
 
 
 # Audio Processing Directory
-AUDIO_DIR = "/home/mark/Projects/interview_transcribe_pipeline/audio"
+AUDIO_DIR = "audio"
 
 # Test Configuration
-TEST_FILE = "test/1.mp4"
+TEST_FILE = "test/multiple-speakers-16k.wav"
 GOLD_STANDARD_FILE = "test/1.mp4_transcription_gold.txt"
 
 # Apply quality mode settings
@@ -79,10 +90,7 @@ MIN_DIARIZATION_SEGMENT = QUALITY_SETTINGS[QUALITY_MODE]["min_diarization_segmen
 # =============================================================================
 
 # Set up LD_LIBRARY_PATH before any CUDA libraries are loaded
-cudnn_path = (
-    "/home/mark/Projects/interview_transcribe_pipeline/.venv/lib/python3.12/"
-    "site-packages/nvidia/cudnn/lib"
-)
+cudnn_path = ".venv/lib/python3.12/site-packages/nvidia/cudnn/lib"
 if "LD_LIBRARY_PATH" not in os.environ or cudnn_path not in os.environ.get(
     "LD_LIBRARY_PATH", ""
 ):
@@ -570,8 +578,7 @@ def export_to_text_segment_based(
     log_debug("Starting segment-based export...")
     log_debug(f"Total diarization segments: {len(diarize_segments)}")
 
-    # Filter out very short segments
-    MIN_SEGMENT_DURATION = 0.3
+    # Filter out very short segments (using global config)
     diarize_segments["duration"] = diarize_segments["end"] - diarize_segments["start"]
     original_count = len(diarize_segments)
     diarize_segments = diarize_segments[
@@ -1065,7 +1072,12 @@ def process_single_file(
 
         # Perform diarization
         print("\n[4/4] Performing speaker diarization...")
-        diarize_segments = diarize_model(audio, num_speakers=NUM_SPEAKERS)
+        if NUM_SPEAKERS is not None:
+            diarize_segments = diarize_model(audio, num_speakers=NUM_SPEAKERS)
+        else:
+            diarize_segments = diarize_model(
+                audio, min_speakers=MIN_SPEAKERS, max_speakers=MAX_SPEAKERS
+            )
 
         print("\n[Normalization] Normalizing speaker labels...")
         diarize_segments = normalize_speaker_labels(diarize_segments)
@@ -1281,7 +1293,10 @@ def main():
         print(f"  Using Silero VAD (onset={vad_onset}, chunk={VAD_CHUNK_SIZE}s)")
     else:
         vad_method = "pyannote"
-        vad_options = {"vad_onset": 0.5, "vad_offset": 0.25}
+        vad_options = {
+            "vad_onset": PYANNOTE_VAD_ONSET,
+            "vad_offset": PYANNOTE_VAD_OFFSET,
+        }
         print(f"  Using Pyannote VAD (chunk={VAD_CHUNK_SIZE}s)")
 
     whisper_model = whisperx.load_model(
@@ -1289,7 +1304,7 @@ def main():
         DEVICE,
         compute_type=COMPUTE_TYPE,
         download_root=MODEL_DIR,
-        language="nl",
+        language=LANGUAGE,
         vad_method=vad_method,
         vad_options=vad_options,
     )

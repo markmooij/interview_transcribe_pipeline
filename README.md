@@ -17,16 +17,31 @@ Production-ready audio transcription with speaker diarization using WhisperX and
 
 ### Installation
 
-```bash
-# 1. Install dependencies
-pip install -r requirements.txt
+**Quick Setup with uv (recommended):**
 
-# 2. Set up Hugging Face token
-export HF_TOKEN="your_huggingface_token"
+```bash
+# 1. Install uv (fast Python package installer)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# 2. Create virtual environment and install dependencies
+uv venv
+source .venv/bin/activate  # On Windows: .venv\Scripts\activate
+uv pip install -r requirements.txt
+
+# 3. Set up Hugging Face token
+echo "HF_TOKEN=your_token_here" > .env
 
 # Get token from: https://huggingface.co/settings/tokens
 # Accept model conditions at: https://huggingface.co/pyannote/speaker-diarization-community-1
 ```
+
+**Traditional pip setup:**
+```bash
+pip install -r requirements.txt
+export HF_TOKEN="your_huggingface_token"
+```
+
+See [SETUP.md](SETUP.md) for complete installation instructions.
 
 ### Basic Usage
 
@@ -43,19 +58,28 @@ python main.py --file path/to/audio.mp4
 
 ## Configuration
 
-Edit `main.py` (lines 24-65) for all settings:
+Edit `main.py` (lines 27-78) for all settings:
 
 ```python
-# Core Settings (recommended defaults)
+# Core Settings
+LANGUAGE = "nl"                       # Language code (en, nl, de, fr, etc.)
 EXPORT_METHOD = "robust"              # Handles word alignment errors
 QUALITY_MODE = "balanced"             # Good balance of quality/accuracy
 USE_SILERO_VAD = True                 # Better for multi-speaker interviews
-NUM_SPEAKERS = 2                      # Set exact count if known
+
+# Speaker Configuration
+NUM_SPEAKERS = None                   # Set to exact number (e.g., 2) or None
+MIN_SPEAKERS = 2                      # Used when NUM_SPEAKERS is None
+MAX_SPEAKERS = 3                      # Used when NUM_SPEAKERS is None
+
+# VAD Parameters (Pyannote only)
+PYANNOTE_VAD_ONSET = 0.5              # Speech detection threshold
+PYANNOTE_VAD_OFFSET = 0.25            # End of speech threshold
 
 # Advanced Settings
 COMPUTE_TYPE = "float16"              # Use "int8" for lower memory
-INITIAL_BATCH_SIZE = 16               # Reduce if OOM errors
-USE_CONSERVATIVE_ASSIGNMENT = False   # Set True for rapid exchanges
+MIN_SEGMENT_DURATION = 0.3            # Minimum segment duration (seconds)
+USE_CONSERVATIVE_ASSIGNMENT = True    # True for rapid exchanges
 ```
 
 ### Export Methods
@@ -218,6 +242,7 @@ MIN_DIARIZATION_SEGMENT = 0.7        # Keep more segments
 
 ## Documentation
 
+- **[SETUP.md](SETUP.md)** - Complete installation guide with uv
 - **[TESTING_GUIDE.md](TESTING_GUIDE.md)** - Complete testing and evaluation guide
 - **[CONFIG_REFERENCE.md](CONFIG_REFERENCE.md)** - All configuration parameters
 - **[USAGE_EXAMPLES.md](USAGE_EXAMPLES.md)** - Quick reference commands

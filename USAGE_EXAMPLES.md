@@ -98,10 +98,12 @@ python main.py --test --evaluate
 
 ```python
 # In main.py:
+LANGUAGE = "nl"                       # or your language
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "balanced"
 USE_SILERO_VAD = True
-NUM_SPEAKERS = 2
+NUM_SPEAKERS = 2                      # Exact count
+MIN_SEGMENT_DURATION = 0.3
 ```
 
 Run: `python main.py`
@@ -112,12 +114,14 @@ Expected: 85%+ speaker accuracy, 15-25 turns
 
 ```python
 # In main.py:
+LANGUAGE = "nl"
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "max_accuracy"
 USE_SILERO_VAD = True
-NUM_SPEAKERS = 2
+NUM_SPEAKERS = 2                      # Exact count
 VAD_CHUNK_SIZE = 5
 MIN_DIARIZATION_SEGMENT = 0.7
+MIN_SEGMENT_DURATION = 0.3
 USE_CONSERVATIVE_ASSIGNMENT = True
 ```
 
@@ -127,10 +131,13 @@ Expected: 90%+ speaker accuracy, 25-35 turns
 
 ```python
 # In main.py:
+LANGUAGE = "en"
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "max_quality"
 USE_SILERO_VAD = False
-NUM_SPEAKERS = 1
+PYANNOTE_VAD_ONSET = 0.5
+PYANNOTE_VAD_OFFSET = 0.25
+NUM_SPEAKERS = 1                      # Exact count
 ```
 
 Expected: Excellent text quality, 8-15 segments
@@ -142,9 +149,26 @@ Expected: Excellent text quality, 8-15 segments
 COMPUTE_TYPE = "int8"
 INITIAL_BATCH_SIZE = 8
 QUALITY_MODE = "max_quality"
+NUM_SPEAKERS = 2                      # Use exact count
+MIN_SEGMENT_DURATION = 0.5
 ```
 
 Memory: ~6GB instead of ~10GB
+
+### Unknown Speaker Count
+
+```python
+# In main.py:
+LANGUAGE = "en"
+EXPORT_METHOD = "robust"
+QUALITY_MODE = "balanced"
+USE_SILERO_VAD = True
+NUM_SPEAKERS = None                   # Use min/max instead
+MIN_SPEAKERS = 2
+MAX_SPEAKERS = 4
+```
+
+Expected: Variable results, less accurate than exact count
 
 ## Troubleshooting Scenarios
 
@@ -190,16 +214,24 @@ Speaker Accuracy:     45.2%
 
 **Solution 1 - Set Exact Count:**
 ```python
-NUM_SPEAKERS = 2                       # Your actual count
+NUM_SPEAKERS = 2                       # Your actual count (not None)
 ```
 
-**Solution 2 - Try Different Method:**
+**Solution 2 - Use Min/Max if Unknown:**
+```python
+NUM_SPEAKERS = None                    # Set to None
+MIN_SPEAKERS = 2
+MAX_SPEAKERS = 3                       # Narrow range
+```
+
+**Solution 3 - Try Different Method:**
 ```python
 EXPORT_METHOD = "segment"              # Instead of robust
 USE_CONSERVATIVE_ASSIGNMENT = True
+MIN_SEGMENT_DURATION = 0.5
 ```
 
-**Solution 3 - Check for Label Swap:**
+**Solution 4 - Check for Label Swap:**
 Listen to first 2-3 turns. If SPEAKER_00 and SPEAKER_01 are reversed, labels are swapped.
 
 ### Problem: Out of Memory
@@ -330,9 +362,11 @@ Speed: ~0.5-1x real-time on GPU
 ├─────────────────────────────────────────────────────────────┤
 │ Too many turns    → VAD_CHUNK_SIZE = 15                    │
 │ Too few turns     → VAD_CHUNK_SIZE = 5                     │
-│ Poor speakers     → NUM_SPEAKERS = 2 (exact)               │
+│ Poor speakers     → NUM_SPEAKERS = 2 (not None)            │
+│ Unknown count     → NUM_SPEAKERS = None, MIN/MAX = 2/3     │
 │ Out of memory     → COMPUTE_TYPE = "int8"                  │
 │ Poor text         → QUALITY_MODE = "max_quality"           │
+│ Wrong language    → LANGUAGE = "en" (your language)        │
 └─────────────────────────────────────────────────────────────┘
 
 ┌─────────────────────────────────────────────────────────────┐
@@ -348,23 +382,31 @@ Speed: ~0.5-1x real-time on GPU
 ## Pro Tips
 
 1. **Always test first**: Run `--test --evaluate` before batch processing
-2. **Set exact speaker count**: `NUM_SPEAKERS = 2` for best accuracy
-3. **Use Silero VAD**: Essential for multi-speaker interviews
-4. **Start with defaults**: They achieve 85%+ accuracy
-5. **One change at a time**: Test after each configuration change
-6. **Save gold standards**: Keep corrected outputs for regression testing
-7. **Check first 3 turns**: If metrics seem wrong, manually verify labels
-8. **Lower VAD_CHUNK_SIZE**: For more segments (interviews)
-9. **Higher VAD_CHUNK_SIZE**: For fewer segments (lectures)
-10. **Monitor memory**: Use `nvidia-smi` to check GPU usage
+2. **Set exact speaker count**: `NUM_SPEAKERS = 2` (not None) for best accuracy
+3. **Use min/max if unknown**: Set `NUM_SPEAKERS = None` and use `MIN_SPEAKERS`/`MAX_SPEAKERS`
+4. **Set correct language**: `LANGUAGE = "nl"` or your target language
+5. **Use Silero VAD**: Essential for multi-speaker interviews
+6. **Start with defaults**: They achieve 85%+ accuracy
+7. **One change at a time**: Test after each configuration change
+8. **Save gold standards**: Keep corrected outputs for regression testing
+9. **Check first 3 turns**: If metrics seem wrong, manually verify labels
+10. **Lower VAD_CHUNK_SIZE**: For more segments (interviews)
+11. **Higher VAD_CHUNK_SIZE**: For fewer segments (lectures)
+12. **Monitor memory**: Use `nvidia-smi` to check GPU usage
 
 ## Common Mistakes to Avoid
 
 ❌ **Don't**: Change multiple parameters at once
 ✅ **Do**: Change one parameter, test, then change another
 
-❌ **Don't**: Use wide speaker ranges (MIN_SPEAKERS=1, MAX_SPEAKERS=5)
-✅ **Do**: Set exact count if known (NUM_SPEAKERS=2)
+❌ **Don't**: Use wide speaker ranges (MIN_SPEAKERS=1, MAX_SPEAKERS=5) without good reason
+✅ **Do**: Set exact count if known (NUM_SPEAKERS=2) or narrow range (2-3)
+
+❌ **Don't**: Set NUM_SPEAKERS to a number AND specify MIN_SPEAKERS/MAX_SPEAKERS
+✅ **Do**: Either use NUM_SPEAKERS (exact) OR set NUM_SPEAKERS=None and use MIN/MAX
+
+❌ **Don't**: Forget to set the LANGUAGE parameter
+✅ **Do**: Set LANGUAGE to match your audio (e.g., "en", "nl", "de", "fr")
 
 ❌ **Don't**: Batch process without testing first
 ✅ **Do**: Run `--test --evaluate` to verify configuration

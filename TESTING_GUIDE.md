@@ -215,12 +215,14 @@ done
 
 ## Test Configuration
 
-Edit `main.py` (lines 58-59) to change test files:
+Edit `main.py` (lines 72-73) to change test files:
 
 ```python
-TEST_FILE = "test/1.mp4"
+TEST_FILE = "test/multiple-speakers-16k.wav"
 GOLD_STANDARD_FILE = "test/1.mp4_transcription_gold.txt"
 ```
+
+**Default test file:** `test/multiple-speakers-16k.wav` - A WAV file with multiple speakers suitable for testing the pipeline without requiring the full video file.
 
 ## Example Output
 
@@ -333,10 +335,28 @@ fi
 
 ## File Locations
 
-- **Test audio**: `test/1.mp4`
+### Input Files
+- **Test audio**: `test/multiple-speakers-16k.wav`
 - **Gold standard**: `test/1.mp4_transcription_gold.txt`
-- **Output**: `test/1.mp4_transcription.txt`
-- **Plain text**: `test/1.mp4_plain.txt`
+- **Output**: `test/multiple-speakers-16k_transcription.txt`
+- **Plain text**: `test/multiple-speakers-16k_plain.txt`
+
+**Note:** The test file is a WAV audio file for easy distribution. The MP4 file (`test/1.mp4`) is available for reference but not required for testing.
+
+## Configuration Parameters
+
+Key parameters to adjust during testing:
+
+```python
+# In main.py:
+LANGUAGE = "nl"                       # Change to your language
+NUM_SPEAKERS = 2                      # Set exact count or None
+MIN_SPEAKERS = 2                      # Used when NUM_SPEAKERS is None
+MAX_SPEAKERS = 3                      # Used when NUM_SPEAKERS is None
+MIN_SEGMENT_DURATION = 0.3            # Minimum segment duration
+PYANNOTE_VAD_ONSET = 0.5              # Pyannote VAD threshold
+PYANNOTE_VAD_OFFSET = 0.25            # Pyannote VAD offset
+```
 
 ## Quick Reference
 

@@ -1,10 +1,13 @@
 # Configuration Reference
 
-Quick reference for all configurable parameters in `main.py` (lines 24-65).
+Quick reference for all configurable parameters in `main.py` (lines 27-78).
 
 ## Essential Settings
 
 ```python
+# Language Configuration
+LANGUAGE = "nl"                       # Language code (en, nl, de, fr, etc.)
+
 # Export Method - How to handle word alignment
 EXPORT_METHOD = "robust"              # robust, sentence, segment, word
 
@@ -14,8 +17,17 @@ QUALITY_MODE = "balanced"             # balanced, max_quality, max_accuracy
 # VAD Method - Voice Activity Detection
 USE_SILERO_VAD = True                 # True=Silero (interviews), False=Pyannote
 
-# Speaker Count - Most important for accuracy
-NUM_SPEAKERS = 2                      # Set exact count if known
+# Pyannote VAD Parameters (only when USE_SILERO_VAD = False)
+PYANNOTE_VAD_ONSET = 0.5              # Speech detection threshold (0.0-1.0)
+PYANNOTE_VAD_OFFSET = 0.25            # End of speech threshold (0.0-1.0)
+
+# Speaker Configuration - Most important for accuracy
+NUM_SPEAKERS = None                   # Set to exact number (e.g., 2) or None
+MIN_SPEAKERS = 2                      # Used when NUM_SPEAKERS is None
+MAX_SPEAKERS = 3                      # Used when NUM_SPEAKERS is None
+
+# Segment Filtering
+MIN_SEGMENT_DURATION = 0.3            # Minimum segment duration (seconds)
 
 # Device Configuration
 DEVICE = "cuda"                       # cuda or cpu
@@ -67,16 +79,19 @@ This difference is crucial for accurate speaker assignment in multi-speaker cont
 ## Diarization Configuration
 
 ```python
-NUM_SPEAKERS = 2                      # Exact count (recommended)
-# OR
-MIN_SPEAKERS = 2                      # Use with MAX_SPEAKERS
-MAX_SPEAKERS = 3
+# Option 1: Set exact speaker count (recommended if known)
+NUM_SPEAKERS = 2                      # Set to exact number or None
+# Option 2: Use min/max range (if NUM_SPEAKERS is None)
+MIN_SPEAKERS = 2                      # Minimum number of speakers
+MAX_SPEAKERS = 3                      # Maximum number of speakers
 ```
 
 **When to use what:**
-- **Known speaker count**: Use `NUM_SPEAKERS = 2` (most accurate, prevents false detections)
-- **Unknown count**: Use `MIN_SPEAKERS` and `MAX_SPEAKERS` with narrow range (e.g., 2-3)
-- **Variable speakers**: Wide range (e.g., 2-5) but expect lower accuracy
+- **Known speaker count**: Set `NUM_SPEAKERS = 2` (most accurate, prevents false detections)
+- **Unknown count**: Set `NUM_SPEAKERS = None` and use `MIN_SPEAKERS = 2, MAX_SPEAKERS = 3`
+- **Variable speakers**: Use min/max with narrow range (e.g., 2-3) for best results
+
+**Important:** If `NUM_SPEAKERS` is set to a number (not None), the MIN_SPEAKERS and MAX_SPEAKERS are ignored.
 
 **Why exact count matters:** Prevents spurious micro-segments (<0.5s) from being detected as additional speakers.
 
@@ -94,12 +109,18 @@ USE_CONSERVATIVE_ASSIGNMENT = False   # fill_nearest behavior
 ## Advanced Settings
 
 ```python
+LANGUAGE = "nl"                       # Transcription language code
 INITIAL_BATCH_SIZE = 16               # Auto-reduces on OOM
 MODEL_DIR = "path/"                   # Model cache location
-AUDIO_DIR = "/path/to/audio"          # Batch processing directory
+AUDIO_DIR = "audio"                   # Batch processing directory
+MIN_SEGMENT_DURATION = 0.3            # Minimum diarization segment (seconds)
+
+# Pyannote VAD Parameters (only if USE_SILERO_VAD = False)
+PYANNOTE_VAD_ONSET = 0.5              # Speech detection threshold
+PYANNOTE_VAD_OFFSET = 0.25            # End of speech threshold
 
 # Test Configuration
-TEST_FILE = "test/1.mp4"
+TEST_FILE = "test/multiple-speakers-16k.wav"
 GOLD_STANDARD_FILE = "test/1.mp4_transcription_gold.txt"
 ```
 
@@ -107,46 +128,70 @@ GOLD_STANDARD_FILE = "test/1.mp4_transcription_gold.txt"
 
 ### Interview with 2 Speakers (Default)
 ```python
+LANGUAGE = "nl"                       # or your language
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "balanced"
 USE_SILERO_VAD = True
-NUM_SPEAKERS = 2
+NUM_SPEAKERS = 2                      # Exact count
+MIN_SPEAKERS = None                   # Not used
+MAX_SPEAKERS = None                   # Not used
 VAD_CHUNK_SIZE = 10
 MIN_DIARIZATION_SEGMENT = 1.0
+MIN_SEGMENT_DURATION = 0.3
 ```
 **Expected:** 15-25 segments, 85%+ speaker accuracy
 
 ### Rapid Exchanges
 ```python
+LANGUAGE = "nl"
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "max_accuracy"
 USE_SILERO_VAD = True
-NUM_SPEAKERS = 2
+NUM_SPEAKERS = 2                      # Exact count
 VAD_CHUNK_SIZE = 5
 MIN_DIARIZATION_SEGMENT = 0.7
+MIN_SEGMENT_DURATION = 0.3
 USE_CONSERVATIVE_ASSIGNMENT = True
 ```
 **Expected:** 25-35 segments, 90%+ speaker accuracy
 
 ### Single Speaker / Lecture
 ```python
+LANGUAGE = "en"
 EXPORT_METHOD = "robust"
 QUALITY_MODE = "max_quality"
 USE_SILERO_VAD = False
-NUM_SPEAKERS = 1
+PYANNOTE_VAD_ONSET = 0.5
+PYANNOTE_VAD_OFFSET = 0.25
+NUM_SPEAKERS = 1                      # Exact count
 VAD_CHUNK_SIZE = 20
 MIN_DIARIZATION_SEGMENT = 1.5
+MIN_SEGMENT_DURATION = 0.5
 ```
 **Expected:** 8-15 segments, excellent transcript quality
 
 ### Low Memory System
 ```python
 DEVICE = "cuda"
-COMPUTE_TYPE = "int8"
-INITIAL_BATCH_SIZE = 8
+COMPUTE_TYPE = "int8"                 # Lower precision
+INITIAL_BATCH_SIZE = 8                # Smaller batches
 QUALITY_MODE = "max_quality"          # Fewer segments
+NUM_SPEAKERS = 2                      # Use exact count
+MIN_SEGMENT_DURATION = 0.5            # Filter more segments
 ```
 **Memory:** ~6GB GPU instead of ~10GB
+
+### Unknown Speaker Count
+```python
+LANGUAGE = "en"
+EXPORT_METHOD = "robust"
+QUALITY_MODE = "balanced"
+USE_SILERO_VAD = True
+NUM_SPEAKERS = None                   # Use min/max instead
+MIN_SPEAKERS = 2
+MAX_SPEAKERS = 4
+```
+**Expected:** Variable results, less accurate than exact count
 
 ## Troubleshooting Guide
 
@@ -176,9 +221,10 @@ USE_SILERO_VAD = True
 
 **Solutions:**
 ```python
-NUM_SPEAKERS = 2                      # Set exact count
+NUM_SPEAKERS = 2                      # Set exact count (not None)
 USE_CONSERVATIVE_ASSIGNMENT = True
 QUALITY_MODE = "max_accuracy"
+MIN_SEGMENT_DURATION = 0.5            # Filter more segments
 EXPORT_METHOD = "segment"             # Try different method
 ```
 
@@ -269,7 +315,8 @@ AUDIO_DIR = os.getenv("AUDIO_DIR", "/default/path")
 
 ### Whisper Model
 - **Version**: `large-v3`
-- **Language**: `nl` (Dutch) - change in code if needed
+- **Language**: Configurable via `LANGUAGE` parameter
+  - Examples: `"en"` (English), `"nl"` (Dutch), `"de"` (German), `"fr"` (French)
 - **Size**: ~3GB download
 - **First run**: Downloads models (slow), subsequent runs use cache
 
@@ -307,6 +354,7 @@ Set `include_timestamps=True` in export function:
 ┌─────────────────────────────────────────────────────┐
 │ Essential Settings                                  │
 ├─────────────────────────────────────────────────────┤
+│ LANGUAGE         = "nl"          ⭐ Your language  │
 │ EXPORT_METHOD    = "robust"      ⭐ Start here     │
 │ QUALITY_MODE     = "balanced"    ⭐ Start here     │
 │ USE_SILERO_VAD   = True          ⭐ For interviews │
@@ -319,7 +367,9 @@ Set `include_timestamps=True` in export function:
 ├─────────────────────────────────────────────────────┤
 │ VAD_CHUNK_SIZE              5-10 for interviews    │
 │ MIN_DIARIZATION_SEGMENT     0.7-1.5 typical        │
+│ MIN_SEGMENT_DURATION        0.3-0.5 typical        │
 │ USE_CONSERVATIVE_ASSIGNMENT True for rapid speech  │
+│ NUM_SPEAKERS = None         Use with MIN/MAX       │
 └─────────────────────────────────────────────────────┘
 ```
 
