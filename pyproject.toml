@@ -1,0 +1,28 @@
+[project]
+name = "interview-transcribe-pipeline"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "ctc-forced-aligner",
+    "deepmultilingualpunctuation",
+    "demucs",
+    "dotenv>=0.9.9",
+    "faster-whisper>=1.1.0",
+    "indic-numtowords",
+    "nltk>=3.9.2",
+    "numpy==2.4.0",
+    "pyannote-audio==4.0.3",
+    "pyannote-core==6.0.1",
+    "pyannote-database==6.1.1",
+    "pyannote-metrics==4.0.0",
+    "pyannote-pipeline==4.0.0",
+    "pyannoteai-sdk==0.3.0",
+]
+
+[tool.uv.sources]
+indic-numtowords = { git = "https://github.com/AI4Bharat/indic-numtowords.git" }
+demucs = { git = "https://github.com/MahmoudAshraf97/demucs.git" }
+deepmultilingualpunctuation = { git = "https://github.com/oliverguhr/deepmultilingualpunctuation.git" }
+ctc-forced-aligner = { git = "https://github.com/MahmoudAshraf97/ctc-forced-aligner.git" }
